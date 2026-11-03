@@ -23,16 +23,16 @@ jobs:
           curl -H "X-MICROCMS-API-KEY: ${{ secrets.MICROCMS_API_KEY }}" \
           "https://yukkuripczanmai.microcms.io/api/v1/blogs?fields=id&limit=100" \
           | jq -r '.contents[].id' \
-          | sed 's|^|https://ypz-official-site.pages.dev/post?id=|' > urls.txt
+          | sed 's|^|https://yukkuripc.or1bitlab.com/post?id=|' > urls.txt
 
           # GitHub内のHTMLファイルを追加
           find . -maxdepth 1 -name "*.html" ! -name "index.html" \
           | grep -vE "401|403|404|500|503|google|popup" \
           | sed 's|^\./||' | sed 's/\.html$//' \
-          | sed 's|^|https://ypz-official-site.pages.dev/|' >> urls.txt
+          | sed 's|^|https://yukkuripc.or1bitlab.com/|' >> urls.txt
           
           # トップページを追加
-          echo "https://ypz-official-site.pages.dev/" >> urls.txt
+          echo "https://yukkuripc.or1bitlab.com/" >> urls.txt
 
           # 重複削除
           sort -u urls.txt -o urls.txt
@@ -46,9 +46,9 @@ jobs:
           curl -X POST "https://www.bing.com/indexnow" \
           -H "Content-Type: application/json; charset=utf-8" \
           -d "{
-            \"host\": \"ypz-official-site.pages.dev\",
+            \"host\": \"yukkuripc.or1bitlab.com\",
             \"key\": \"fbc95f59f2ea4f08a30be6882a775cd1\",
-            \"keyLocation\": \"https://ypz-official-site.pages.dev/fbc95f59f2ea4f08a30be6882a775cd1.txt\",
+            \"keyLocation\": \"https://yukkuripc.or1bitlab.com/fbc95f59f2ea4f08a30be6882a775cd1.txt\",
             \"urlList\": $URL_LIST_JSON
           }"
 
