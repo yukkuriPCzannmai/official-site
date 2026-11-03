@@ -1,50 +1,48 @@
-name: IndexNow Auto Sync
+name: IndexNow Auto Sync and Sitemap Generator
 
 on:
   repository_dispatch:
     types: [cms_update]
   workflow_dispatch:
   push:
-    branches: [main] # mainブランチにプッシュされた時も動くようにする
+    branches: [main]
 
 jobs:
   build:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout Repository
-        uses: actions/checkout@v5
+        uses: actions/checkout@v4
         with:
-          ref: main # 強制的にmainブランチのファイルを使う
+          ref: main
 
-      - name: Get All URLs and Submit
+      # 1. URLリストの作成とIndexNow送信
+      - name: Get All URLs and Submit to IndexNow
         run: |
-          # 1. microCMSからブログ記事IDを取得
+          # microCMSからブログ記事IDを取得
           curl -H "X-MICROCMS-API-KEY: ${{ secrets.MICROCMS_API_KEY }}" \
           "https://yukkuripczanmai.microcms.io/api/v1/blogs?fields=id&limit=100" \
           | jq -r '.contents[].id' \
           | sed 's|^|https://ypz-official-site.pages.dev/post?id=|' > urls.txt
 
-          # 2. GitHub内のHTMLファイル（紹介ページなど）を探して追加
-          # 隠しフォルダ以外からHTMLを探す
+          # GitHub内のHTMLファイルを追加
           find . -maxdepth 1 -name "*.html" ! -name "index.html" \
           | grep -vE "401|403|404|500|503|google|popup" \
           | sed 's|^\./||' | sed 's/\.html$//' \
           | sed 's|^|https://ypz-official-site.pages.dev/|' >> urls.txt
           
-          # 3. トップページを追加
+          # トップページを追加
           echo "https://ypz-official-site.pages.dev/" >> urls.txt
 
-          # 4. 重複を消して整理
+          # 重複削除
           sort -u urls.txt -o urls.txt
           
-          # デバッグ：生成されたURLを表示
           echo "Generated URLs:"
           cat urls.txt
 
-          # 5. URLリストをJSON形式に変換
+          # JSON形式に変換してBingへ送信
           URL_LIST_JSON=$(jq -R . urls.txt | jq -s .)
           
-          # 6. Bingに送信
           curl -X POST "https://www.bing.com/indexnow" \
           -H "Content-Type: application/json; charset=utf-8" \
           -d "{
@@ -53,3 +51,25 @@ jobs:
             \"keyLocation\": \"https://ypz-official-site.pages.dev/fbc95f59f2ea4f08a30be6882a775cd1.txt\",
             \"urlList\": $URL_LIST_JSON
           }"
+
+      # 2. urls.txt から sitemap.xml を自動生成
+      - name: Generate sitemap.xml
+        run: |
+          echo '<?xml version="1.0" encoding="UTF-8"?>' > sitemap.xml
+          echo '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' >> sitemap.xml
+          while IFS= read -r line; do
+            if [ -n "$line" ]; then
+              echo "  <url>" >> sitemap.xml
+              echo "    <loc>$line</loc>" >> sitemap.xml
+              echo "  </url>" >> sitemap.xml
+            fi
+          done < urls.txt
+          echo '</urlset>' >> sitemap.xml
+
+      # 3. 生成された sitemap.xml をリポジトリに自動コミット＆Push
+      - name: Commit and Push sitemap.xml
+        run: |
+          git config --global user.name "github-actions[bot]"
+          git config --global user.email "github-actions[bot]@users.noreply.github.com"
+          git add sitemap.xml
+          git diff --quiet && git diff --staged --quiet || (git commit -m "auto: update sitemap.xml" && git push)
